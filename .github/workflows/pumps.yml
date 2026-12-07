@@ -2,14 +2,17 @@ name: Update Pumps in Supabase Storage
 
 on:
   workflow_dispatch:
-  repository_dispatch:
-    # This action can be triggered via Github API webook (see https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#repository_dispatch)
-    types: [pumps_cron]
+  schedule:
+    - cron: "0 4 * * 0"
+      timezone: "Europe/Berlin"
 
 jobs:
   collect_pumps:
-    # Using the payload of the repository_dispatch webhook to specify the environment
-    environment: "${{ github.event.client_payload.environment }}"
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [development, production]
+    environment: "${{ matrix.environment }}"
     runs-on: ubuntu-latest
     name: A job to aggregate pumps data from open street maps and push to GDK Supabase
     steps:
@@ -52,3 +55,15 @@ jobs:
               exit 1
             fi
           fi
+
+  keep_schedule_enabled:
+    # Github disables scheduled workflows in public repositories after 60 days without repository activity
+    runs-on: ubuntu-latest
+    name: Keep this scheduled workflow enabled
+    permissions:
+      actions: write
+    steps:
+      - name: Re-enable workflow
+        run: gh api --method PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/pumps.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
