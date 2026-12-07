@@ -154,7 +154,6 @@
   - Mapbox https://www.mapbox.com/ for providing the Map
   - Supabase https://supabase.com/ for hosting Database + API
   - Vercel https://vercel.com/ for hosting the Frontend
-  - Pipedream https://pipedream.com/ for regularly scheduling Github actions
 - Fork the repositories into your organization:
   - Frontend: `technologiestiftung/giessdenkiez-de.git`
   - Backend / Database: `technologiestiftung/giessdenkiez-de-postgres-api.git`
@@ -236,11 +235,12 @@
     - `VITE_API_ENDPOINT`
   - Follow the Vercel instructions to deploy the Frontend
   - Add the Vercel domain or your custom domain to the list of allowed domains for your Mapbox access token at https://account.mapbox.com/access-token
-- Schedule CRON jobs to regularly update the Mapbox Tileset and Pumps
-  - Create a Pipedream account at https://pipedream.com/
-  - Schedule a CRON job (workflow) that regularly (every day at 01:00 AM) invokes the Github actions:
-    - `giessdenkiez-de/.github/workflows/pumps.yml` and
-    - `giessdenkiez-de/.github/workflows/rain.yml`
+- Enable the scheduled Github actions that regularly update the Mapbox Tileset and Pumps
+  - The schedules are defined in the workflow files (times in Europe/Berlin):
+    - `giessdenkiez-de/.github/workflows/rain.yml` runs every day at 00:01
+    - `giessdenkiez-de/.github/workflows/pumps.yml` runs every Sunday at 04:00
+  - Both run once for each of the Github environments `development` and `production`. Name your environments accordingly or change the list in the workflow files
+  - Github disables scheduled workflows in a fork by default. Enable them in the "Actions" tab of your fork
   - This ensures that:
     - the rain and watering data inside the Mapbox tileset is always up-to-date and
     - the pumps file is up to date
@@ -248,8 +248,9 @@
 ## Step 4: Regular maintenance
 
 - In regular intervals, check if the districts GeoJson file of your city needs an update (this is handled manually)
-- Monitor the Github Actions, especially the ones that are triggered daily by Pipedream workflows (pumps.yml and rain.yml)
+- Monitor the Github Actions, especially the scheduled ones (pumps.yml and rain.yml)
   - make sure they are working as expected
+  - Github disables scheduled workflows in a public repository after 60 days without repository activity. If that happens, enable them again in the "Actions" tab
   - in case of failures, the rain and watering data of the trees in the Mapbox layer might not be in sync with the database
 - Whenever trees change in your city, make sure to manually update the `trees` table in the database
   - In case of changes, also update the hardcoded values `MOST_FREQUENT_TREE_SPECIES` and `TREE_COUNT` in `giessdenkiez-de-postgres-api/supabase/functions/gdk_stats/index.ts` to fit your new tree situation

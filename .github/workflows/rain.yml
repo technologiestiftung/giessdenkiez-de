@@ -7,14 +7,18 @@ on:
         description: "Environment (e.g. development or production)"
         required: true
         type: string
-  repository_dispatch:
-    # This action can be triggered via Github API webook (see https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#repository_dispatch)
-    types: [radolan_cron]
+  schedule:
+    # The harvester collects rain up to yesterday in Europe/Berlin time, so it must start after midnight there
+    - cron: "1 0 * * *"
+      timezone: "Europe/Berlin"
 
 jobs:
   rain:
-    # Using the payload of the repository_dispatch webhook to specify the environment
-    environment: "${{ github.event.inputs.environment || github.event.client_payload.environment }}"
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: ${{ fromJSON(github.event.inputs.environment && format('["{0}"]', github.event.inputs.environment) || '["development", "production"]') }}
+    environment: "${{ matrix.environment }}"
     runs-on: ubuntu-latest
     name: Aggregate rain data from DWD radolan
     steps:
@@ -41,3 +45,15 @@ jobs:
           SURROUNDING_SHAPE_FILE: ${{ vars.SURROUNDING_SHAPE_FILE }}
           WEATHER_HARVEST_LAT: ${{ vars.WEATHER_HARVEST_LAT }}
           WEATHER_HARVEST_LNG: ${{ vars.WEATHER_HARVEST_LNG }}
+
+  keep_schedule_enabled:
+    # Github disables scheduled workflows in public repositories after 60 days without repository activity
+    runs-on: ubuntu-latest
+    name: Keep this scheduled workflow enabled
+    permissions:
+      actions: write
+    steps:
+      - name: Re-enable workflow
+        run: gh api --method PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/rain.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
